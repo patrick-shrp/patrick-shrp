@@ -1,78 +1,107 @@
-"""The profile, drawn: every panel on github.com/patrick-shrp is built here.
+"""The profile, drawn in AUVY's look: every panel on github.com/patrick-shrp is built here.
 
-GitHub shows README images without web fonts, so all type is set here and
-outlined into paths (PS Kairos and IBM Plex Mono, both SIL OFL). Each panel
-comes in a dark and a light cut. The code moved to AUVY Git on 11 Dec 2026,
-so the time circuits read GitHub's numbers up to that day, and a daily Action
-redraws the date.
+GitHub shows README images without web fonts, so every word is set in Satoshi
+and outlined into paths, the way AUVY's own wordmark is. Satoshi's licence
+keeps the font files out of a public repository, so this runs on HEL1 with the
+fonts from AUVY's brand folder (AUVY_FONTS) and only the drawn SVGs are
+committed. Each panel has a light cut on white and a dark cut on carbon. The
+rules are AUVY's CLEAN.md: three sizes, weight 400, ink acts, crimson marks one
+word, no kickers or numbering, space between blocks and hairlines in lists.
 
-    pip install fonttools && python scripts/build.py   (GITHUB_TOKEN or gh auth for live numbers)
+    uv pip install fonttools uharfbuzz && python scripts/build.py
 """
 
-import datetime as dt
-import json
 import os
 import re
-import subprocess
-import urllib.request
-from zoneinfo import ZoneInfo
 
+import uharfbuzz as hb
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "assets")
-LOGIN = "patrick-shrp"
-TZ = ZoneInfo("Europe/Berlin")
+BRAND = os.path.join(ROOT, "scripts", "brand")
+FONTS = os.environ.get("AUVY_FONTS", "/srv/outeva/outeva-app/companies/auvy-gmbh/ventures/auvy/fonts")
 
-FONTS = {
-    "serif": TTFont(os.path.join(ROOT, "fonts", "PSKairos-Regular-static.ttf")),
-    "italic": TTFont(os.path.join(ROOT, "fonts", "PSKairos-Italic-static.ttf")),
-    "mono": TTFont(os.path.join(ROOT, "fonts", "IBMPlexMono-Medium.ttf")),
-}
-
-THEMES = {
-    "dark": {"bg": "#000000", "ink": "#ECEAE4", "dim": "#8E8C86", "faint": "#55534E", "rule": "#262522", "ghost": "#ECEAE4", "ghost_op": 0.07},
-    "light": {"bg": "#ECEAE4", "ink": "#0B0B0B", "dim": "#5C5A55", "faint": "#8E8C86", "rule": "#CFCBC1", "ghost": "#0B0B0B", "ghost_op": 0.07},
-}
-RED = "#FF4A1C"
-
-# The code left GitHub for AUVY Git on 11 Dec 2026; GitHub's numbers stop there.
-MOVED = dt.date(2026, 12, 11)
+# The code left GitHub for AUVY Git on 11 Dec 2026.
 AUVY_GIT_REPOS = 126  # `auvy-git repo list` on HEL1, 12 Dec 2026
 
 
-# ── type, outlined ────────────────────────────────────────
-def advance(style, ch, size):
-    f = FONTS[style]
-    name = f.getBestCmap().get(ord(ch)) or f.getBestCmap()[ord("?")]
-    return f["hmtx"][name][0] * size / f["head"].unitsPerEm
+# ── type: Satoshi, shaped and outlined ────────────────────
+class Face:
+    def __init__(self, file):
+        path = os.path.join(FONTS, file)
+        self.tt = TTFont(path)
+        self.glyphs = self.tt.getGlyphSet()
+        self.upem = self.tt["head"].unitsPerEm
+        self.cap = self.tt["OS/2"].sCapHeight / self.upem
+        bp = BoundsPen(self.glyphs)
+        self.glyphs[self.tt.getBestCmap()[ord("y")]].draw(bp)
+        self.descender = -bp.bounds[1] / self.upem  # how far the y reaches under the baseline
+        self.hb = hb.Font(hb.Face(hb.Blob.from_file_path(path)))
+
+    def run(self, s):
+        buf = hb.Buffer()
+        buf.add_str(s.replace("\u00a0", " "))  # a no-break space keeps words together in wrap(); Satoshi has no glyph for it
+        buf.guess_segment_properties()
+        hb.shape(self.hb, buf, {"kern": True, "liga": True})
+        return [(self.tt.getGlyphName(i.codepoint), p.x_advance, p.x_offset, p.y_offset)
+                for i, p in zip(buf.glyph_infos, buf.glyph_positions)]
 
 
-def measure(style, s, size, tracking=0.0):
-    return sum(advance(style, ch, size) for ch in s) + tracking * max(0, len(s) - 1)
+FACE = {"regular": Face("Satoshi-Regular.otf"), "medium": Face("Satoshi-Medium.otf")}
+
+# README images show at about 830 px of their 1280, so these land on auvy.ai's
+# three sizes: heading 42 px, body 17 px, small 14 px.
+HEAD, BODY, SMALL = 64, 26, 23
+HEAD_TRACK = -0.015 * HEAD
 
 
-def text(style, s, x, y, size, tracking=0.0):
-    """Path data for `s` with its baseline at y (SVG space). Tracking in px."""
-    f = FONTS[style]
-    cmap, gs = f.getBestCmap(), f.getGlyphSet()
-    k = size / f["head"].unitsPerEm
-    pen = SVGPathPen(gs, ntos=lambda v: f"{v:.1f}".rstrip("0").rstrip("."))
+def measure(face, s, size, tracking=0.0):
+    f = FACE[face]
+    return sum(a for _, a, _, _ in f.run(s)) * size / f.upem + tracking * max(0, len(s) - 1)
+
+
+def text(face, s, x, y, size, fill, tracking=0.0):
+    """Outlined path for `s`, baseline at y."""
+    f = FACE[face]
+    k = size / f.upem
+    pen = SVGPathPen(f.glyphs, ntos=lambda v: f"{v:.1f}".rstrip("0").rstrip("."))
     cx = x
-    for ch in s:
-        name = cmap.get(ord(ch)) or cmap[ord("?")]
-        gs[name].draw(TransformPen(pen, (k, 0, 0, -k, cx, y)))
-        cx += gs[name].width * k + tracking
-    return pen.getCommands()
+    for name, adv, dx, dy in f.run(s):
+        f.glyphs[name].draw(TransformPen(pen, (k, 0, 0, -k, cx + dx * k, y - dy * k)))
+        cx += adv * k + tracking
+    d = pen.getCommands()
+    return f'<path fill="{fill}" d="{d}"/>' if d else ""
 
 
-def wrap(style, s, size, width):
+def ctext(face, s, cx, y, size, fill, tracking=0.0):
+    return text(face, s, cx - measure(face, s, size, tracking) / 2, y, size, fill, tracking)
+
+
+def rtext(face, s, rx, y, size, fill, tracking=0.0):
+    return text(face, s, rx - measure(face, s, size, tracking), y, size, fill, tracking)
+
+
+def wrap(face, s, size, width, even=True):
+    """Lines as even as the text allows: the narrowest measure that still needs no extra line (text-wrap: pretty)."""
+    if not even:
+        return _wrap(face, s, size, width)
+    n = len(_wrap(face, s, size, width))
+    lo, hi = width * 0.5, width
+    while hi - lo > 2:
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if len(_wrap(face, s, size, mid)) <= n else (mid, hi)
+    return _wrap(face, s, size, hi)
+
+
+def _wrap(face, s, size, width):
     lines, cur = [], ""
-    for word in s.split():
+    for word in s.split(" "):
         trial = (cur + " " + word).strip()
-        if measure(style, trial, size) > width and cur:
+        if measure(face, trial, size) > width and cur:
             lines.append(cur)
             cur = word
         else:
@@ -85,65 +114,44 @@ def wrap(style, s, size, width):
     return lines
 
 
-def path(d, fill, extra=""):
-    return f'<path fill="{fill}" {extra} d="{d}"/>' if d else ""
+# ── colour: AUVY's brand kit ──────────────────────────────
+def mix(fg, bg, t):
+    a = [int(fg[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(bg[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x * t + y * (1 - t)):02X}" for x, y in zip(a, b))
 
 
-# ── the mark ──────────────────────────────────────────────
-_mark = open(os.path.join(ROOT, "scripts", "mark.svg")).read()
-MARK_W, MARK_H = map(float, re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', _mark).groups())
-MARK_INK, MARK_RED = [d for _, d in re.findall(r'<path fill="([^"]+)" d="([^"]+)"', _mark)]
-
-
-def mark(x, y, h, t):
-    k = h / MARK_H
-    return (f'<g transform="translate({x} {y}) scale({k:.5f})">'
-            f'<path fill="{t["ink"]}" d="{MARK_INK}"/><path class="today" fill="{RED}" d="{MARK_RED}"/></g>')
-
-
-# ── seven segments, as on the site's time panel ───────────
-def _poly(pts):
-    return " ".join(f"{a},{b}" for a, b in pts)
-
-
-SEG = {
-    "a": [(2.3, 1), (9.7, 1), (10.6, 2), (9.7, 3), (2.3, 3), (1.4, 2)],
-    "g": [(2.3, 10), (9.7, 10), (10.6, 11), (9.7, 12), (2.3, 12), (1.4, 11)],
-    "d": [(2.3, 19), (9.7, 19), (10.6, 20), (9.7, 21), (2.3, 21), (1.4, 20)],
+CRIMSON = "#D41445"
+CARBON, PAPER_INK = "#0B0B0C", "#F4F2EE"
+THEMES = {
+    "light": {"bg": "#FFFFFF", "ink": "#17181B", "ink2": "#52525B", "ink3": "#71717A", "rule": "#D4D4D8",
+              "line": "#B4B4BB", "ring": mix("#17181B", "#FFFFFF", 0.42), "sync": "#0F766E", "freight": "#52525B",
+              "wordmark": "auvy-wordmark-crimson-ink.svg"},
+    "dark": {"bg": CARBON, "ink": PAPER_INK, "ink2": mix(PAPER_INK, CARBON, 0.74), "ink3": mix(PAPER_INK, CARBON, 0.5),
+             "rule": mix(PAPER_INK, CARBON, 0.2), "line": mix(PAPER_INK, CARBON, 0.32), "ring": mix(PAPER_INK, CARBON, 0.42),
+             "sync": mix("#0F766E", "#FFFFFF", 0.65), "freight": mix(PAPER_INK, CARBON, 0.6), "wordmark": "auvy-wordmark-crimson-white.svg"},
 }
-for key, cx, y0, y1 in (("f", 1.4, 2, 11), ("b", 10.6, 2, 11), ("e", 1.4, 11, 20), ("c", 10.6, 11, 20)):
-    SEG[key] = [(cx, y0 + 0.9), (cx + 1, y0 + 1.8), (cx + 1, y1 - 1.8), (cx, y1 - 0.9), (cx - 1, y1 - 1.8), (cx - 1, y0 + 1.8)]
-LIT = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc",
-       "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": ""}
 
 
-def segs(value, x, y, h, fill, t, gap=0.28, dark_colon=False):
-    """A row of segment digits, h tall, skewed like the site's panel; unlit segments stay faintly there."""
-    k = h / 22
-    out, cx = [], x
-    for ch in value:
-        if ch == ":":
-            cf = f'{t["ghost"]}" fill-opacity="{t["ghost_op"]}' if dark_colon else fill
-            out.append(f'<rect x="{cx + 1.2 * k:.1f}" y="{y + 6 * k:.1f}" width="{2 * k:.1f}" height="{2 * k:.1f}" fill="{cf}"/>'
-                       f'<rect x="{cx + 0.5 * k:.1f}" y="{y + 14 * k:.1f}" width="{2 * k:.1f}" height="{2 * k:.1f}" fill="{cf}"/>')
-            cx += 4.5 * k
-            continue
-        lit = LIT.get(ch, "")
-        g = []
-        for s_, pts in SEG.items():
-            on = s_ in lit
-            g.append(f'<polygon points="{_poly(pts)}" fill="{fill if on else t["ghost"]}"'
-                     f'{"" if on else f" fill-opacity=\"{t["ghost_op"]}\""}/>')
-        out.append(f'<g transform="translate({cx:.1f} {y:.1f}) scale({k:.3f}) skewX(-7)">{"".join(g)}</g>')
-        cx += 12 * k * (1 + gap)
-    return "".join(out), cx - x
+# ── frame ─────────────────────────────────────────────────
+W, X0, X1 = 1280, 64, 1216
 
 
 def svg(w, h, body, t, title, css=""):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{title}">'
-            f"<title>{title}</title>"
-            f"<style>{css}@media (prefers-reduced-motion: reduce){{*{{animation:none!important}}}}</style>"
-            f'<rect width="{w}" height="{h}" fill="{t["bg"]}"/>{body}</svg>\n')
+    style = f"<style>{css}@media (prefers-reduced-motion: reduce){{*{{animation:none!important}}}}</style>" if css else ""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h:.0f}" width="{w}" height="{h:.0f}" role="img" aria-label="{title}">'
+            f"<title>{title}</title>{style}"
+            f'<rect width="{w}" height="{h:.0f}" fill="{t["bg"]}"/>{body}</svg>\n')
+
+
+def embed(file, x, y, h):
+    """A brand file placed as it is: the logo comes from the files only."""
+    src = open(os.path.join(BRAND, file)).read()
+    vb = re.search(r'viewBox="([^"]+)"', src).group(1)
+    vw, vh = map(float, vb.split()[2:])
+    inner = re.sub(r"<title>.*?</title>", "", re.sub(r"^.*?<svg[^>]*>|</svg>\s*$", "", src, flags=re.S), flags=re.S)
+    w = h * vw / vh
+    return f'<svg x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" viewBox="{vb}">{inner}</svg>', w
 
 
 def write(name, theme, content):
@@ -151,255 +159,194 @@ def write(name, theme, content):
         fh.write(content)
 
 
-# ── the year's numbers ────────────────────────────────────
-def token():
-    tok = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    if tok:
-        return tok
-    try:
-        return subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=True).stdout.strip()
-    except Exception:
-        return None
-
-
-def year_numbers():
-    """GitHub's count for the year of the move, up to the move: after it the commits land on AUVY Git."""
-    q = """query($login:String!,$from:DateTime!,$to:DateTime!){user(login:$login){contributionsCollection(from:$from,to:$to){
-      contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}"""
-    body = json.dumps({"query": q, "variables": {"login": LOGIN, "from": f"{MOVED.year}-01-01T00:00:00Z",
-                                                  "to": f"{MOVED.isoformat()}T23:59:59Z"}}).encode()
-    tok = token()
-    if not tok:
-        return None
-    req = urllib.request.Request("https://api.github.com/graphql", body, {"Authorization": f"bearer {tok}", "User-Agent": LOGIN})
-    cal = json.load(urllib.request.urlopen(req, timeout=30))["data"]["user"]["contributionsCollection"]["contributionCalendar"]
-    days = [d for w in cal["weeks"] for d in w["contributionDays"] if d["contributionCount"] > 0]
-    return {"total": cal["totalContributions"], "active": len(days), "last": days[-1]["date"] if days else None}
-
-
-# ── panels ────────────────────────────────────────────────
-W = 1280
-MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()
-
-
-def hero(t, now):
-    H = 600
+def title_block(t, y, line, answer, catch=None, sub=None, sub_width=820):
+    """auvy.ai's page head: the line in ink, the answer in grey, one word ruled in crimson, a body line under it."""
     b = []
-    b.append(mark(64, 56, 40, t))
-    b.append(path(text("mono", "PATRICK SCHRÖPPEL · FOUNDER · AUGSBURG", 150, 84, 15, 2.4), t["dim"]))
-    right = "AUVY · OPENPULSE · IMTAKT · LIMBOVA"
-    b.append(path(text("mono", right, W - 64 - measure("mono", right, 15, 2.4), 84, 15, 2.4), t["dim"]))
-    # the line, set large; the full stop is today
-    b.append(f'<g class="l1">{path(text("serif", "Work is slower", 60, 290, 150, -3), t["ink"])}</g>')
-    l2 = "than it has to be"
-    b.append(f'<g class="l2">{path(text("italic", l2, 150, 430, 150, -3), t["ink"])}</g>')
-    stop_x = 150 + measure("italic", l2, 150, -3) + 8
-    b.append(f'<rect class="today" x="{stop_x:.0f}" y="410" width="20" height="20" fill="{RED}"/>')
-    b.append(path(text("serif", "I find where the time goes, and build what wins it back.", 64, 506, 30), t["dim"]))
-    # the year as a line: months ticked, today in red
-    y0, x0, x1 = 548, 64, W - 64
-    frac = (now.timetuple().tm_yday - 1) / (366 if now.year % 4 == 0 else 365)
-    tx = x0 + (x1 - x0) * frac
-    b.append(f'<rect x="{x0}" y="{y0}" width="{x1 - x0}" height="1.5" fill="{t["faint"]}"/>')
-    b.append(f'<rect class="lived" x="{x0}" y="{y0 - 0.5}" width="{tx - x0:.1f}" height="2.5" fill="{t["ink"]}"/>')
-    for m in range(12):
-        mx = x0 + (x1 - x0) * m / 12
-        b.append(f'<rect x="{mx:.1f}" y="{y0 - 6}" width="1.5" height="13" fill="{t["faint"]}"/>')
-        b.append(path(text("mono", MONTHS[m], mx + 6, y0 + 26, 11, 1.5), t["ink"] if mx <= tx else t["faint"]))
-    b.append(f'<rect class="today" x="{tx - 6:.1f}" y="{y0 - 5}" width="12" height="12" fill="{RED}"/>')
-    # only the blink moves: an embedded image may never get past its first frame,
-    # so nothing may start hidden
-    css = ".today{animation:blink 2.4s steps(1) infinite}@keyframes blink{50%{opacity:.25}}"
-    return svg(W, H, "".join(b), t, "Patrick Schröppel. Work is slower than it has to be. I find where the time goes, and build what wins it back.", css)
+    l1 = y + HEAD * FACE["regular"].cap
+    b.append(ctext("regular", line, W / 2, l1, HEAD, t["ink"], HEAD_TRACK))
+    if catch:
+        start = W / 2 - measure("regular", line, HEAD, HEAD_TRACK) / 2
+        cx = start + measure("regular", line[:line.index(catch)], HEAD, HEAD_TRACK) + HEAD_TRACK
+        cw = measure("regular", catch, HEAD, HEAD_TRACK)
+        ry = l1 + FACE["regular"].descender * HEAD + 7
+        b.append(f'<rect x="{cx:.1f}" y="{ry:.1f}" width="{cw:.1f}" height="5" rx="2.5" fill="{CRIMSON}"/>')
+    l2 = l1 + HEAD * (1.36 if catch else 1.14)
+    b.append(ctext("regular", answer, W / 2, l2, HEAD, t["ink3"], HEAD_TRACK))
+    y = l2
+    if sub:
+        y += 64
+        for line_ in wrap("regular", sub, BODY, sub_width):
+            b.append(ctext("regular", line_, W / 2, y, BODY, t["ink2"]))
+            y += BODY * 1.5
+        y -= BODY * 1.5
+    return "".join(b), y
 
 
-def circuits(t, now, nums):
-    H = 500
+# ── the hero: the claim, who builds it, and what it connects ─
+INPUTS = ["Mail", "Calendar", "Teams", "Files"]
+DEPARTMENTS = ["Projects", "Accounting", "HR", "Procurement", "Logistics", "Legal"]
+HERO_SUB = "I'm Patrick Schröppel, co-founder and managing director of AUVY\u00a0GmbH, the company that builds it for owner-led firms."
+PROOF = "Live since 23 October 2026  ·  Gräfelfing near Munich  ·  Our own servers in Falkenstein and Helsinki"
+
+
+def hero(t):
     b = []
-    b.append(path(text("mono", "TIME CIRCUITS · " + str(now.year), 64, 62, 13, 2.6), t["dim"]))
-    upd = f"UPDATED DAILY · {now.strftime('%d %b %H:%M').upper()} CET"
-    b.append(path(text("mono", upd, W - 64 - measure("mono", upd, 13, 2.6), 62, 13, 2.6), t["faint"]))
-    rows = [
-        ("DESTINATION TIME", dt.datetime(now.year, 12, 31, 23, 59), t["ink"], "EVERYTHING SHIPS THIS YEAR"),
-        ("PRESENT TIME", now, RED, None),
-        ("LAST TIME DEPARTED", dt.datetime.combine(MOVED, dt.time()), t["ink"], "LEFT GITHUB FOR AUVY GIT"),
-    ]
-    y = 96
-    for label, when, fill, note in rows:
-        b.append(f'<rect x="64" y="{y}" width="{W - 128}" height="88" fill="none" stroke="{t["rule"]}"/>')
-        # the month in plain letters, the rest in segments
-        mon = MONTHS[when.month - 1] if when else "---"
-        b.append(path(text("mono", mon, 92, y + 62, 44, 2), fill if when else t["faint"]))
-        x = 230
-        for part, w in ((f"{when.day:02d}" if when else "  ", 2), (f"{when.year}" if when else "    ", 4),
-                        ((f"{when.hour:02d}:{when.minute:02d}" if label != "LAST TIME DEPARTED" else "  :  ") if when else "  :  ", 5)):
-            g, gw = segs(part, x, y + 18, 52, fill, t, dark_colon=part.strip() == ":")
-            b.append(g)
-            x += gw + 44
-        ly = y + (36 if note else 50)  # a label pair centres on the digits
-        b.append(path(text("mono", label, W - 92 - measure("mono", label, 13, 2.6), ly, 13, 2.6), t["dim"]))
-        if note:
-            b.append(path(text("mono", note, W - 92 - measure("mono", note, 11, 2.2), ly + 24, 11, 2.2), t["faint"]))
-        y += 104
-    # readouts
-    y = 462
-    reads = []
-    if nums:
-        reads = [(f"{nums['total']:,}", f"on GitHub in {MOVED.year}"), (str(nums["active"]), "days at work"), ("4", "ventures")]
-    x = 64
-    for val, lab in reads:
-        b.append(path(text("serif", val, x, y, 40, -0.5), t["ink"]))
-        vx = x + measure("serif", val, 40, -0.5) + 14
-        b.append(path(text("mono", lab.upper(), vx, y - 4, 12, 2.2), t["dim"]))
-        x = vx + measure("mono", lab.upper(), 12, 2.2) + 56
-    return svg(W, H, "".join(b), t, f"Time circuits. Present time {now:%d %B %Y}. Last time departed {MOVED:%d %B %Y}, when the code left GitHub for AUVY Git."
-               + (f" {nums['total']:,} contributions on GitHub in {MOVED.year} over {nums['active']} days." if nums else ""))
+    mark, _ = embed(t["wordmark"], X0, 52, 34)
+    b.append(mark)
+    head, y = title_block(t, 150, "The nervous system", "for your firm.", catch="nervous system", sub=HERO_SUB, sub_width=760)
+    b.append(head)
+    # the drawing: what the firm already uses runs into AUVY, and AUVY into every department
+    top = y + 92
+    b.append(rtext("medium", "What you already use", 330, top, SMALL, t["ink3"]))
+    b.append(text("medium", "Every department", 950, top, SMALL, t["ink3"]))
+    cy = top + 172
+    sym_h = 112
+    sym, sw = embed("auvy-symbol-crimson.svg", W / 2 - sym_h * 240 / 220 / 2, cy - sym_h / 2, sym_h)
+    b.append(sym)
+    # at its middle the A's ink runs from 25 to 96 of its 123 px box: the lines stop 8 px short of it
+    lx, rx = W / 2 - sw / 2 + 17, W / 2 + sw / 2 - 19
+    paths = []
+    for i, name in enumerate(INPUTS):
+        yy = cy + (i - (len(INPUTS) - 1) / 2) * 80
+        b.append(rtext("regular", name, 330, yy + BODY * 0.36, BODY, t["ink"]))
+        paths.append(f"M352 {yy:.1f} C 470 {yy:.1f}, {lx - 110:.1f} {cy:.1f}, {lx:.1f} {cy:.1f}")
+        b.append(f'<circle cx="352" cy="{yy:.1f}" r="4.5" fill="{t["ink"]}"/>')
+    for i, name in enumerate(DEPARTMENTS):
+        yy = cy + (i - (len(DEPARTMENTS) - 1) / 2) * 48
+        b.append(text("regular", name, 950, yy + BODY * 0.36, BODY, t["ink"]))
+        paths.append(f"M{rx:.1f} {cy:.1f} C {rx + 110:.1f} {cy:.1f}, 810 {yy:.1f}, 928 {yy:.1f}")
+        b.append(f'<circle cx="928" cy="{yy:.1f}" r="4.5" fill="{t["ink"]}"/>')
+    b.insert(1, f'<path fill="none" stroke="{t["line"]}" stroke-width="1.5" d="{" ".join(paths)}"/>')
+    # proof, in one quiet row under it
+    py = cy + 3 * 48 + 96
+    b.append(f'<rect x="{X0}" y="{py - 52:.1f}" width="{X1 - X0}" height="1.5" fill="{t["rule"]}"/>')
+    b.append(ctext("regular", PROOF, W / 2, py, SMALL, t["ink3"]))
+    return svg(W, py + 44, "".join(b), t,
+               f"AUVY. The nervous system for your firm. {HERO_SUB} AUVY connects to mail, calendar, Teams and files and serves every department. {PROOF.replace('  ·  ', '. ')}.")
 
 
-MOVE_TEXT = [
-    ("dim", f"Since {MOVED.day} December my work lives on AUVY Git, our own git host on servers in the EU.\n"
-            f"The move took {AUVY_GIT_REPOS} repositories with every commit intact, sealed at rest and backed up every six hours."),
-    ("ink", "That is why the green squares below go quiet. To read the code, write to me."),
-]
+# ── the move: every repository from github.com to git.auvy.ai ─
+MOVE_SUB = (f"Since 11 December 2026, {AUVY_GIT_REPOS} repositories live on git.auvy.ai, on our own servers in Helsinki. "
+            "Every commit came along, so my GitHub contribution graph goes quiet.")
 
 
 def move(t):
-    """The new address: every repository rides from github.com to git.auvy.ai, one square each."""
-    x0, x1 = 64, W - 64
-    b = [f'<rect x="{x0}" y="22" width="{x1 - x0}" height="1" fill="{t["rule"]}"/>',
-         path(text("mono", "01 · NEW ADDRESS", x0, 50, 13, 2.6), t["dim"])]
-    top = "WHERE THE CODE LIVES"
-    b.append(path(text("mono", top, x1 - measure("mono", top, 13, 2.6), 50, 13, 2.6), t["faint"]))
-    # the line, with today's red square for its full stop
-    a, it = "My code moved", "to AUVY Git"
-    size = 132
-    while measure("serif", a + " ", size, -1.5) + measure("italic", it, size, -1.5) + 0.3 * size > x1 - x0:
-        size -= 2
-    f = FONTS["serif"]
-    hy = 50 + 42 + round(size * f["OS/2"].sCapHeight / f["head"].unitsPerEm)  # cap top 42 px under the labels
-    b.append(path(text("serif", a, x0 - 4, hy, size, -1.5), t["ink"]))
-    ix = x0 - 4 + measure("serif", a + " ", size, -1.5)
-    b.append(path(text("italic", it, ix, hy, size, -1.5), t["ink"]))
-    sq = round(size * 0.13)
-    b.append(f'<rect class="today" x="{ix + measure("italic", it, size, -1.5) + 6:.0f}" y="{hy - sq}" width="{sq}" height="{sq}" fill="{RED}"/>')
-    # the route: github.com on the left, git.auvy.ai on the right
-    ly = hy + 88  # station labels
-    ty, node = ly + 44, 18
-    b.append(path(text("mono", "GITHUB.COM", x0, ly, 15, 2.4), t["faint"]))
-    dest = "GIT.AUVY.AI"
-    b.append(path(text("mono", dest, x1 - measure("mono", dest, 15, 2.4), ly, 15, 2.4), t["ink"]))
-    b.append(f'<rect x="{x0 + 0.75}" y="{ty - node / 2 + 0.75}" width="{node - 1.5}" height="{node - 1.5}" fill="none" stroke="{t["faint"]}" stroke-width="1.5"/>')
-    b.append(f'<rect class="today" x="{x1 - node}" y="{ty - node / 2}" width="{node}" height="{node}" fill="{RED}"/>')
-    # the freight: one square per repository, two rows; a red wave carries them across
-    cols, cell, gap = -(-AUVY_GIT_REPOS // 2), 11, 4
+    b = []
+    head, y = title_block(t, 64, "My code moved", "to AUVY Git.", sub=MOVE_SUB)
+    b.append(head)
+    ty = y + 150  # the route's centre line
+    bw, bh = 150, 52
+    # the two stations: github.com drawn as a hidden edge, git.auvy.ai solid
+    b.append(f'<rect x="{X0 + 0.75}" y="{ty - bh / 2 + 0.75}" width="{bw - 1.5}" height="{bh - 1.5}" rx="4" fill="none" '
+             f'stroke="{t["ink3"]}" stroke-width="1.5" stroke-dasharray="6 5"/>')
+    b.append(ctext("medium", "github.com", X0 + bw / 2, ty + SMALL * 0.36, SMALL, t["ink3"]))
+    b.append(f'<rect x="{X1 - bw}" y="{ty - bh / 2}" width="{bw}" height="{bh}" rx="4" fill="{t["ink"]}"/>')
+    b.append(ctext("medium", "git.auvy.ai", X1 - bw / 2, ty + SMALL * 0.36, SMALL, t["bg"]))
+    b.append(text("regular", "until 11 Dec 2026", X0, ty - bh / 2 - 18, SMALL, t["ink3"]))
+    b.append(rtext("regular", "since 11 Dec 2026", X1, ty - bh / 2 - 18, SMALL, t["ink"]))
+    # the freight: one square per repository, three rows, a sync wave carrying them across
+    rows, cell, gap = 3, 14, 5
+    cols = -(-AUVY_GIT_REPOS // rows)
     pitch = cell + gap
     span = cols * pitch - gap
-    cx0 = round(x0 + node + (x1 - x0 - 2 * node - span) / 2)
-    b.append(f'<line x1="{x0 + node + 8}" y1="{ty}" x2="{cx0 - 12:.1f}" y2="{ty}" stroke="{t["faint"]}" stroke-width="1.5" stroke-dasharray="2 5"/>')
-    b.append(f'<rect x="{cx0 + span + 12:.1f}" y="{ty - 0.75}" width="{x1 - node - 8 - (cx0 + span + 12):.1f}" height="1.5" fill="{t["ink"]}"/>')
+    sx = round(W / 2 - span / 2)
+    # the track: dashed where the code was, solid where it lives now
+    b.append(f'<line x1="{X0 + bw}" y1="{ty}" x2="{sx - 10}" y2="{ty}" stroke="{t["ink3"]}" stroke-width="1.5" stroke-dasharray="6 5"/>')
+    b.append(f'<rect x="{sx + span + 10}" y="{ty - 0.75}" width="{X1 - bw - sx - span - 10}" height="1.5" fill="{t["ink"]}"/>')
+    top = ty - (rows * pitch - gap) / 2
     for c in range(cols):
-        rects = "".join(f'<rect x="{cx0 + c * pitch:.1f}" y="{ty - cell - gap / 2 + r * pitch:.1f}" width="{cell}" height="{cell}"/>'
-                        for r in range(2) if c * 2 + r < AUVY_GIT_REPOS)
-        b.append(f'<g class="ride" fill="{t["ink"]}" style="animation-delay:{c * 0.045:.3f}s">{rects}</g>')
-    under = [("UNTIL 11 DEC", x0, t["faint"]),
-             (f"{AUVY_GIT_REPOS} REPOSITORIES, ONE SQUARE EACH", None, t["dim"]),
-             ("FROM 11 DEC", x1, t["ink"])]
-    for s, at, fill in under:
-        w = measure("mono", s, 12, 2.2)
-        x = at if at == x0 else (x1 - w if at == x1 else (x0 + x1 - w) / 2)
-        b.append(path(text("mono", s, x, ty + 48, 12, 2.2), fill))
-    # what it means, and why the graph below goes quiet
-    b.append(f'<rect x="{x0}" y="{ty + 84}" width="{x1 - x0}" height="1" fill="{t["rule"]}"/>')
-    y = ty + 134
-    for i, (tone, para) in enumerate(MOVE_TEXT):
-        y += 14 if i else 0
-        for line in (ln for sentence in para.split("\n") for ln in wrap("serif", sentence, 28, x1 - x0)):
-            b.append(path(text("serif", line, x0, y, 28), t[tone]))
-            y += 38
-    H = y + 16
-    css = (".today{animation:blink 2.4s steps(1) infinite}@keyframes blink{50%{opacity:.25}}"
-           f".ride{{animation:ride 4.8s linear infinite}}@keyframes ride{{0%{{fill:{RED}}}8%{{fill:{t['ink']}}}100%{{fill:{t['ink']}}}}}")
-    return svg(W, H, "".join(b), t, f"My code moved to AUVY Git. {' '.join(p.replace(chr(10), ' ') for _, p in MOVE_TEXT)}", css)
+        cells = "".join(f'<rect x="{sx + c * pitch}" y="{top + r * pitch:.1f}" width="{cell}" height="{cell}" rx="2"/>'
+                        for r in range(rows) if c * rows + r < AUVY_GIT_REPOS)
+        b.append(f'<g class="ride" fill="{t["freight"]}" style="animation-delay:{c * 0.06:.2f}s">{cells}</g>')
+    # the dimension under them, as a drawing gives it
+    bot = top + rows * pitch - gap
+    dy = bot + 44
+    for x in (sx, sx + span):
+        b.append(f'<rect x="{x - 0.5}" y="{bot + 8}" width="1" height="{dy - bot}" fill="{t["ink3"]}"/>')
+    b.append(f'<rect x="{sx}" y="{dy - 0.5}" width="{span}" height="1" fill="{t["ink3"]}"/>')
+    for x, s in ((sx, 1), (sx + span, -1)):
+        b.append(f'<path fill="{t["ink3"]}" d="M{x} {dy} l{12 * s} -4 v8 z"/>')
+    label = f"{AUVY_GIT_REPOS} repositories"
+    lw = measure("regular", label, SMALL)
+    b.append(f'<rect x="{W / 2 - lw / 2 - 14:.1f}" y="{dy - 14}" width="{lw + 28:.1f}" height="28" fill="{t["bg"]}"/>')
+    b.append(ctext("regular", label, W / 2, dy + SMALL * 0.36, SMALL, t["ink2"]))
+    css = (f".ride{{animation:ride 5.2s linear infinite}}"
+           f"@keyframes ride{{0%{{fill:{t['sync']}}}10%{{fill:{t['freight']}}}100%{{fill:{t['freight']}}}}}")
+    return svg(W, dy + 64, "".join(b), t, f"My code moved to AUVY Git. {MOVE_SUB}", css)
 
 
-def heading(t, idx, a, b_):
-    H = 150
-    b = [path(text("mono", idx, 64, 50, 13, 2.6), t["dim"]),
-         f'<rect x="64" y="22" width="{W - 128}" height="1" fill="{t["rule"]}"/>',
-         path(text("serif", a, 60, 122, 64, -1), t["ink"])]
-    bx = 60 + measure("serif", a, 64, -1) + 16
-    b.append(path(text("italic", b_, bx, 122, 64, -1), t["ink"]))
-    return svg(W, H, "".join(b), t, f"{a} {b_}")
-
-
+# ── ventures, as auvy.ai's company page lists them ────────
+VENTURES_SUB = ("Every field has its own friction, but the same core takes it away. So each venture gets its own customers, "
+                "budget and owner, and shares the engine and the research with the others.")
 VENTURES = [
-    ("AUVY", "live · by invitation", True, "auvy.ai",
-     "Reads a project's emails, meetings and files, spots what changed, and prepares the next step. Nothing goes out until a person approves it."),
-    ("OpenPulse", "live · claim your address today", True, "openpulse.org",
-     "One address for people and their AI assistants: messages, calls and payments, sealed end to end. OpenPulse carries it but cannot read it."),
-    ("ImTakt", "live · every stop in Germany", True, "imtakt.dev",
-     "Germany's public train data, made usable: connections side by side, live departures at every stop, and which lines keep running late."),
-    ("Limbova", "in build · site live, first clinic to come", False, "limbova.de",
-     "A workspace for psychotherapists, with an app that carries patients through the week between sessions."),
+    ("akolo", "exploring", None,
+     "The structured platform for search funds and ETA teams: map a market, source targets, screen deals and reach the investment decision in one workspace."),
+    ("ImTakt", "exploring", "imtakt.dev",
+     "Real-time departures for bus and rail across Germany, with how often each train and connection actually held over the last 90 days. "
+     "Agents get the same facts through a command line and a connector for AI assistants."),
+    ("Outeva", "building", "outeva.com",
+     "One desk for how a company grows: brand and naming, content, leads, meetings and booking, deals, contracts with signing, "
+     "customers and revenue, with agents for the work that repeats."),
+    ("HCP", "building", None,
+     "An open format for installing agent capabilities. Each capability is a pack of three files that say what it can do, "
+     "what it may do and how to run it, and one command runs it in any agent."),
+    ("OpenPulse", "building", "openpulse.org",
+     "One identity for people and agents, with realtime, payments, mail, video rooms and phone on the same @handle, "
+     "built in with one SDK and run from one Console."),
 ]
 
 
-def venture(t, i, v):
-    name, status, live, url, summary = v
-    Wc, H = 632, 340
-    b = [f'<rect x="0.5" y="0.5" width="{Wc - 1}" height="{H - 1}" fill="none" stroke="{t["rule"]}"/>']
-    b.append(path(text("mono", f"0{i + 1}", 36, 52, 13, 2.4), t["faint"]))
-    sx = 36 + measure("mono", f"0{i + 1}", 13, 2.4) + 22
-    if live:
-        b.append(f'<rect class="today" x="{sx}" y="42" width="9" height="9" fill="{RED}"/>')
-        sx += 22
-    b.append(path(text("mono", status.upper(), sx, 52, 12, 2.2), t["dim"]))
-    b.append(path(text("serif", name, 32, 142, 76, -1.5), t["ink"]))
-    y = 196
-    for line in wrap("serif", summary, 24, Wc - 68):
-        b.append(path(text("serif", line, 36, y, 24), t["dim"]))
-        y += 31
-    b.append(path(text("mono", url + " ↗", 36, H - 32, 13, 2.2), t["ink"]))
-    css = ".today{animation:blink 2.4s steps(1) infinite}@keyframes blink{50%{opacity:.25}}"
-    return svg(Wc, H, "".join(b), t, f"{name}, {status}. {summary}", css)
+def heading(t, line, answer, sub=None):
+    head, y = title_block(t, 72, line, answer, sub=sub)
+    return svg(W, y + 64, head, t, f"{line} {answer}" + (f" {sub}" if sub else ""))
 
 
+def group(t, label):
+    return svg(W, 76, text("medium", label, X0, 56, SMALL, t["ink3"]), t, label)
+
+
+def venture(t, v, first):
+    name, stage, site, summary = v
+    b = [] if first else [f'<rect x="{X0}" y="1" width="{X1 - X0}" height="1.5" fill="{t["rule"]}"/>']
+    b.append(text("medium", name, X0, 58, BODY, t["ink"]))
+    b.append(text("regular", stage, X0 + measure("medium", name, BODY) + 14, 58, SMALL, t["ink3"]))
+    if site:
+        b.append(rtext("medium", site + " ↗", X1, 58, SMALL, t["ink"]))
+    y = 100
+    for line in wrap("regular", summary, BODY, 960, even=False):
+        b.append(text("regular", line, X0, y, BODY, t["ink2"]))
+        y += BODY * 1.5
+    h = y - BODY * 1.5 + 40
+    return svg(W, h, "".join(b), t, f"{name}, {stage}. {summary}")
+
+
+# ── buttons: pills at their real size, ink for the one that acts ─
 def button(t, label, primary):
-    size, tr = 14, 2.4
-    w = int(measure("mono", label, size, tr) + 64)
-    H = 56
-    fg, bg = (t["bg"], t["ink"]) if primary else (t["ink"], t["bg"])
-    b = f'<rect x="0.5" y="0.5" width="{w - 1}" height="{H - 1}" fill="{bg}" stroke="{t["ink"] if not primary else bg}"/>'
-    b += path(text("mono", label, 32, 33, size, tr), fg)
-    return svg(w, H, b, {**t, "bg": bg}, label)
+    size, pad, h = 16, 24, 44
+    w = round(measure("medium", label, size) + 2 * pad)
+    fill, fg = (t["ink"], t["bg"]) if primary else (t["bg"], t["ink"])
+    stroke = "" if primary else f' stroke="{t["ring"]}" stroke-width="1"'
+    b = (f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="{(h - 1) / 2}" fill="{fill}"{stroke}/>'
+         + text("medium", label, pad, h / 2 + size * FACE["medium"].cap / 2, size, fg))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{label}">'
+            f"<title>{label}</title>{b}</svg>\n")
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    now = dt.datetime.now(TZ)
-    cache = os.path.join(OUT, "numbers.json")
-    try:
-        nums = year_numbers()
-    except Exception as e:
-        print("numbers unavailable:", e)
-        nums = None
-    if nums:
-        with open(cache, "w") as fh:
-            json.dump(nums, fh)
-    elif os.path.exists(cache):  # a bad day at the API keeps the last good numbers
-        nums = json.load(open(cache))
     for name, t in THEMES.items():
-        write("hero", name, hero(t, now))
+        write("hero", name, hero(t))
         write("move", name, move(t))
-        write("circuits", name, circuits(t, now, nums))
-        write("h-ventures", name, heading(t, "02 · THE VENTURES", "Four places", "where time gets lost."))
-        write("h-research", name, heading(t, "03 · RESEARCH", "What I found,", "including what fell short."))
-        for i, v in enumerate(VENTURES):
-            write(f"v-{v[0].lower()}", name, venture(t, i, v))
-        write("b-site", name, button(t, "PATRICKSCHROEPPEL.COM ↗", True))
-        write("b-linkedin", name, button(t, "LINKEDIN ↗", False))
-        write("b-mail", name, button(t, "WRITE TO ME ↗", False))
-    print("built", now.isoformat(timespec="minutes"), nums)
+        write("h-ventures", name, heading(t, "One company", "for each kind of friction.", VENTURES_SUB))
+        for v in VENTURES:
+            if v[0] == "HCP":
+                write("g-protocols", name, group(t, "Protocols"))
+            write(f"v-{v[0].lower()}", name, venture(t, v, first=(v[0] in ("akolo", "HCP"))))
+        write("h-research", name, heading(t, "What I found,", "including what fell short."))
+        write("b-walkthrough", name, button(t, "Book a walkthrough", True))
+        write("b-mail", name, button(t, "Write to me", False))
+        write("b-linkedin", name, button(t, "LinkedIn", False))
+    print("built", len(os.listdir(OUT)), "files")
 
 
 if __name__ == "__main__":

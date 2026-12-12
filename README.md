@@ -1,44 +1,33 @@
-<!-- Every image here is drawn by scripts/build.py; the time circuits refresh daily. The code itself has lived on git.auvy.ai since 11 Dec 2026. -->
+<!-- Drawn by scripts/build.py in AUVY's look: Satoshi, outlined. The code itself has lived on git.auvy.ai since 11 Dec 2026. -->
 
-<a href="https://patrickschroeppel.com"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/hero-light.svg"><img src="assets/hero-dark.svg" alt="Patrick Schröppel. Work is slower than it has to be. I find where the time goes, and build what wins it back." width="100%"></picture></a>
+<a href="https://www.auvy.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/hero-light.svg"><img src="assets/hero-light.svg" alt="AUVY. The nervous system for your firm. I'm Patrick Schröppel, co-founder and managing director of AUVY GmbH, the company that builds it for owner-led firms. AUVY connects to mail, calendar, Teams and files and serves every department. Live since 23 October 2026, from Gräfelfing near Munich, on our own servers in Falkenstein and Helsinki." width="100%"></picture></a>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/move-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/move-light.svg"><img src="assets/move-dark.svg" alt="My code moved to AUVY Git. Since 11 December my work lives on AUVY Git, our own git host on servers in the EU. The move took 126 repositories with every commit intact, sealed at rest and backed up every six hours. That is why the green squares below go quiet. To read the code, write to me." width="100%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/move-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/move-light.svg"><img src="assets/move-light.svg" alt="My code moved to AUVY Git. Since 11 December 2026, 126 repositories live on git.auvy.ai, on our own servers in Helsinki. Every commit came along, so my GitHub contribution graph goes quiet." width="100%"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/circuits-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/circuits-light.svg"><img src="assets/circuits-dark.svg" alt="Time circuits: today's date, the day the code left GitHub for AUVY Git, and GitHub's numbers up to that day." width="100%"></picture>
+<a href="https://www.auvy.ai/company#ventures"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/h-ventures-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/h-ventures-light.svg"><img src="assets/h-ventures-light.svg" alt="One company for each kind of friction. Every field has its own friction, but the same core takes it away. So each venture gets its own customers, budget and owner, and shares the engine and the research with the others." width="100%"></picture></a>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/h-ventures-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/h-ventures-light.svg"><img src="assets/h-ventures-dark.svg" alt="Four places where time gets lost." width="100%"></picture>
+<a href="https://www.auvy.ai/company#ventures"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-akolo-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-akolo-light.svg"><img src="assets/v-akolo-light.svg" alt="akolo, exploring. The structured platform for search funds and ETA teams: map a market, source targets, screen deals and reach the investment decision in one workspace." width="100%"></picture></a>
+<a href="https://imtakt.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-imtakt-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-imtakt-light.svg"><img src="assets/v-imtakt-light.svg" alt="ImTakt, exploring. Real-time departures for bus and rail across Germany, with how often each train and connection actually held over the last 90 days." width="100%"></picture></a>
+<a href="https://outeva.com"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-outeva-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-outeva-light.svg"><img src="assets/v-outeva-light.svg" alt="Outeva, building. One desk for how a company grows, from brand and leads to contracts, customers and revenue." width="100%"></picture></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/g-protocols-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/g-protocols-light.svg"><img src="assets/g-protocols-light.svg" alt="Protocols" width="100%"></picture>
+<a href="https://www.auvy.ai/company#ventures"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-hcp-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-hcp-light.svg"><img src="assets/v-hcp-light.svg" alt="HCP, building. An open format for installing agent capabilities: three files say what a capability can do, what it may do and how to run it." width="100%"></picture></a>
+<a href="https://openpulse.org"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-openpulse-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-openpulse-light.svg"><img src="assets/v-openpulse-light.svg" alt="OpenPulse, building. One identity for people and agents, with realtime, payments, mail, video rooms and phone on the same @handle." width="100%"></picture></a>
 
-<p>
-<a href="https://auvy.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-auvy-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-auvy-light.svg"><img src="assets/v-auvy-dark.svg" alt="AUVY, live by invitation. Reads a project's emails, meetings and files, spots what changed, and prepares the next step. Nothing goes out until a person approves it." width="49%"></picture></a>
-<a href="https://openpulse.org"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-openpulse-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-openpulse-light.svg"><img src="assets/v-openpulse-dark.svg" alt="OpenPulse, live. One end-to-end sealed address for people and their AI assistants." width="49%"></picture></a>
-</p>
-<p>
-<a href="https://imtakt.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-imtakt-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-imtakt-light.svg"><img src="assets/v-imtakt-dark.svg" alt="ImTakt, live. Germany's public train data, made usable." width="49%"></picture></a>
-<a href="https://limbova.de"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-limbova-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-limbova-light.svg"><img src="assets/v-limbova-dark.svg" alt="Limbova, in build. A workspace for psychotherapists and the week between sessions." width="49%"></picture></a>
-</p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/h-research-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/h-research-light.svg"><img src="assets/h-research-light.svg" alt="What I found, including what fell short." width="100%"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/h-research-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/h-research-light.svg"><img src="assets/h-research-dark.svg" alt="Research: what I found, including what fell short." width="100%"></picture>
+How does a team remember what changed? [How AUVY remembers and finds](https://www.auvy.ai/research)<br>
+Where does the waiting actually happen? [Verspätungen im Fernverkehr 2026](https://imtakt.dev/bericht/verspaetungen-2026)<br>
+How can people and their agents share work without sharing secrets? [How privacy works at OpenPulse](https://openpulse.org/security)<br>
+What happens to therapy between the sessions? [The study behind Limbova](https://limbova.de)
 
-**Memory.** How does a team remember what changed?<br>
-[How AUVY remembers and finds](https://auvy.ai/research) · *coming:* MemContinuity, a benchmark for whether a company's memory stays true over time · *coming:* From noticing to acting
-
-**Waiting.** Where does the waiting actually happen?<br>
-[Verspätungen im Fernverkehr 2026](https://imtakt.dev/bericht/verspaetungen-2026) · *coming:* How Deutsche Bahn could run on time, a full study
-
-**Trust.** How can people and their AI assistants share work without sharing secrets?<br>
-[How privacy works at OpenPulse](https://openpulse.org/security)
-
-**Care.** What happens to therapy between the sessions?<br>
-[The study behind Limbova](https://limbova.de)
-
-Everything, with notes and open questions: [patrickschroeppel.com/blog](https://patrickschroeppel.com/blog)
+Notes and open questions on [patrickschroeppel.com/blog](https://patrickschroeppel.com/blog).
 
 <br>
 
 <p>
-<a href="https://patrickschroeppel.com"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/b-site-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/b-site-light.svg"><img src="assets/b-site-dark.svg" alt="patrickschroeppel.com" ></picture></a>
-<a href="https://www.linkedin.com/in/patrick-schroeppel"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/b-linkedin-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/b-linkedin-light.svg"><img src="assets/b-linkedin-dark.svg" alt="LinkedIn" ></picture></a>
-<a href="mailto:patrick.schroeppel@auvy.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/b-mail-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/b-mail-light.svg"><img src="assets/b-mail-dark.svg" alt="Write to me: patrick.schroeppel@auvy.ai" ></picture></a>
+<a href="https://www.auvy.ai/walkthrough"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/b-walkthrough-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/b-walkthrough-light.svg"><img src="assets/b-walkthrough-light.svg" alt="Book a walkthrough"></picture></a>
+<a href="mailto:patrick.schroeppel@auvy.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/b-mail-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/b-mail-light.svg"><img src="assets/b-mail-light.svg" alt="Write to me: patrick.schroeppel@auvy.ai"></picture></a>
+<a href="https://www.linkedin.com/in/patrick-schroeppel"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/b-linkedin-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/b-linkedin-light.svg"><img src="assets/b-linkedin-light.svg" alt="LinkedIn"></picture></a>
 </p>
 
-<sub>Also building <a href="https://patrickschroeppel.com/imstudium">ImStudium</a>, the study system for my own degree. Type: PS Kairos and IBM Plex Mono, both SIL OFL.</sub>
+<sub>Also in build: <a href="https://patrickschroeppel.com/imstudium">ImStudium</a>, the study system for my own degree. Set in Satoshi, AUVY's typeface.</sub>
