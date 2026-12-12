@@ -1,13 +1,15 @@
-<!-- Every image here is drawn by scripts/build.py; the time circuits refresh daily. -->
+<!-- Every image here is drawn by scripts/build.py; the time circuits refresh daily. The code itself has lived on git.auvy.ai since 11 Dec 2026. -->
 
 <a href="https://patrickschroeppel.com"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/hero-light.svg"><img src="assets/hero-dark.svg" alt="Patrick Schröppel. Work is slower than it has to be. I find where the time goes, and build what wins it back." width="100%"></picture></a>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/circuits-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/circuits-light.svg"><img src="assets/circuits-dark.svg" alt="Time circuits: today's date, and this year's contributions, refreshed daily." width="100%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/move-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/move-light.svg"><img src="assets/move-dark.svg" alt="My code moved to AUVY Git. Since 11 December my work lives on AUVY Git, our own git host on servers in the EU. The move took 126 repositories with every commit intact, sealed at rest and backed up every six hours. That is why the green squares below go quiet. To read the code, write to me." width="100%"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/circuits-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/circuits-light.svg"><img src="assets/circuits-dark.svg" alt="Time circuits: today's date, the day the code left GitHub for AUVY Git, and GitHub's numbers up to that day." width="100%"></picture>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/h-ventures-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/h-ventures-light.svg"><img src="assets/h-ventures-dark.svg" alt="Four places where time gets lost." width="100%"></picture>
 
 <p>
-<a href="https://auvy.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-auvy-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-auvy-light.svg"><img src="assets/v-auvy-dark.svg" alt="AUVY, in build. Reads a project's emails, meetings and files, spots what changed, and prepares the next step for a person to approve." width="49%"></picture></a>
+<a href="https://auvy.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-auvy-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-auvy-light.svg"><img src="assets/v-auvy-dark.svg" alt="AUVY, live by invitation. Reads a project's emails, meetings and files, spots what changed, and prepares the next step. Nothing goes out until a person approves it." width="49%"></picture></a>
 <a href="https://openpulse.org"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/v-openpulse-dark.svg"><source media="(prefers-color-scheme: light)" srcset="assets/v-openpulse-light.svg"><img src="assets/v-openpulse-dark.svg" alt="OpenPulse, live. One end-to-end sealed address for people and their AI assistants." width="49%"></picture></a>
 </p>
 <p>

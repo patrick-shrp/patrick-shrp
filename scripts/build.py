@@ -2,8 +2,9 @@
 
 GitHub shows README images without web fonts, so all type is set here and
 outlined into paths (PS Kairos and IBM Plex Mono, both SIL OFL). Each panel
-comes in a dark and a light cut. The time circuits read the year's real
-numbers from the GitHub API, and a daily Action runs this again.
+comes in a dark and a light cut. The code moved to AUVY Git on 11 Dec 2026,
+so the time circuits read GitHub's numbers up to that day, and a daily Action
+redraws the date.
 
     pip install fonttools && python scripts/build.py   (GITHUB_TOKEN or gh auth for live numbers)
 """
@@ -36,6 +37,10 @@ THEMES = {
     "light": {"bg": "#ECEAE4", "ink": "#0B0B0B", "dim": "#5C5A55", "faint": "#8E8C86", "rule": "#CFCBC1", "ghost": "#0B0B0B", "ghost_op": 0.07},
 }
 RED = "#FF4A1C"
+
+# The code left GitHub for AUVY Git on 11 Dec 2026; GitHub's numbers stop there.
+MOVED = dt.date(2026, 12, 11)
+AUVY_GIT_REPOS = 126  # `auvy-git repo list` on HEL1, 12 Dec 2026
 
 
 # ── type, outlined ────────────────────────────────────────
@@ -72,7 +77,12 @@ def wrap(style, s, size, width):
             cur = word
         else:
             cur = trial
-    return lines + ([cur] if cur else [])
+    lines += [cur] if cur else []
+    if len(lines) > 1 and len(lines[-1].split()) == 1:  # no word left alone on the last line
+        *head, prev = lines[:-1]
+        words = prev.split()
+        lines = head + [" ".join(words[:-1]), words[-1] + " " + lines[-1]]
+    return lines
 
 
 def path(d, fill, extra=""):
@@ -152,10 +162,12 @@ def token():
         return None
 
 
-def year_numbers(now):
-    q = """query($login:String!,$from:DateTime!){user(login:$login){contributionsCollection(from:$from){
+def year_numbers():
+    """GitHub's count for the year of the move, up to the move: after it the commits land on AUVY Git."""
+    q = """query($login:String!,$from:DateTime!,$to:DateTime!){user(login:$login){contributionsCollection(from:$from,to:$to){
       contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}"""
-    body = json.dumps({"query": q, "variables": {"login": LOGIN, "from": f"{now.year}-01-01T00:00:00Z"}}).encode()
+    body = json.dumps({"query": q, "variables": {"login": LOGIN, "from": f"{MOVED.year}-01-01T00:00:00Z",
+                                                  "to": f"{MOVED.isoformat()}T23:59:59Z"}}).encode()
     tok = token()
     if not tok:
         return None
@@ -207,14 +219,13 @@ def circuits(t, now, nums):
     b.append(path(text("mono", "TIME CIRCUITS · " + str(now.year), 64, 62, 13, 2.6), t["dim"]))
     upd = f"UPDATED DAILY · {now.strftime('%d %b %H:%M').upper()} CET"
     b.append(path(text("mono", upd, W - 64 - measure("mono", upd, 13, 2.6), 62, 13, 2.6), t["faint"]))
-    last = dt.date.fromisoformat(nums["last"]) if nums and nums["last"] else None
     rows = [
-        ("DESTINATION TIME", dt.datetime(now.year, 12, 31, 23, 59), t["ink"], "everything ships this year"),
+        ("DESTINATION TIME", dt.datetime(now.year, 12, 31, 23, 59), t["ink"], "EVERYTHING SHIPS THIS YEAR"),
         ("PRESENT TIME", now, RED, None),
-        ("LAST TIME DEPARTED", dt.datetime.combine(last, dt.time()) if last else None, t["ink"], "the last commit"),
+        ("LAST TIME DEPARTED", dt.datetime.combine(MOVED, dt.time()), t["ink"], "LEFT GITHUB FOR AUVY GIT"),
     ]
     y = 96
-    for label, when, fill, _ in rows:
+    for label, when, fill, note in rows:
         b.append(f'<rect x="64" y="{y}" width="{W - 128}" height="88" fill="none" stroke="{t["rule"]}"/>')
         # the month in plain letters, the rest in segments
         mon = MONTHS[when.month - 1] if when else "---"
@@ -225,20 +236,90 @@ def circuits(t, now, nums):
             g, gw = segs(part, x, y + 18, 52, fill, t, dark_colon=part.strip() == ":")
             b.append(g)
             x += gw + 44
-        b.append(path(text("mono", label, W - 92 - measure("mono", label, 13, 2.6), y + 50, 13, 2.6), t["dim"]))
+        ly = y + (36 if note else 50)  # a label pair centres on the digits
+        b.append(path(text("mono", label, W - 92 - measure("mono", label, 13, 2.6), ly, 13, 2.6), t["dim"]))
+        if note:
+            b.append(path(text("mono", note, W - 92 - measure("mono", note, 11, 2.2), ly + 24, 11, 2.2), t["faint"]))
         y += 104
     # readouts
     y = 462
     reads = []
     if nums:
-        reads = [(f"{nums['total']:,}", "contributions this year"), (str(nums["active"]), "days at work"), ("4", "ventures")]
+        reads = [(f"{nums['total']:,}", f"on GitHub in {MOVED.year}"), (str(nums["active"]), "days at work"), ("4", "ventures")]
     x = 64
     for val, lab in reads:
         b.append(path(text("serif", val, x, y, 40, -0.5), t["ink"]))
         vx = x + measure("serif", val, 40, -0.5) + 14
         b.append(path(text("mono", lab.upper(), vx, y - 4, 12, 2.2), t["dim"]))
         x = vx + measure("mono", lab.upper(), 12, 2.2) + 56
-    return svg(W, H, "".join(b), t, f"Time circuits. Present time {now:%d %B %Y}." + (f" {nums['total']} contributions this year over {nums['active']} days; last on {nums['last']}." if nums else ""))
+    return svg(W, H, "".join(b), t, f"Time circuits. Present time {now:%d %B %Y}. Last time departed {MOVED:%d %B %Y}, when the code left GitHub for AUVY Git."
+               + (f" {nums['total']:,} contributions on GitHub in {MOVED.year} over {nums['active']} days." if nums else ""))
+
+
+MOVE_TEXT = [
+    ("dim", f"Since {MOVED.day} December my work lives on AUVY Git, our own git host on servers in the EU.\n"
+            f"The move took {AUVY_GIT_REPOS} repositories with every commit intact, sealed at rest and backed up every six hours."),
+    ("ink", "That is why the green squares below go quiet. To read the code, write to me."),
+]
+
+
+def move(t):
+    """The new address: every repository rides from github.com to git.auvy.ai, one square each."""
+    x0, x1 = 64, W - 64
+    b = [f'<rect x="{x0}" y="22" width="{x1 - x0}" height="1" fill="{t["rule"]}"/>',
+         path(text("mono", "01 · NEW ADDRESS", x0, 50, 13, 2.6), t["dim"])]
+    top = "WHERE THE CODE LIVES"
+    b.append(path(text("mono", top, x1 - measure("mono", top, 13, 2.6), 50, 13, 2.6), t["faint"]))
+    # the line, with today's red square for its full stop
+    a, it = "My code moved", "to AUVY Git"
+    size = 132
+    while measure("serif", a + " ", size, -1.5) + measure("italic", it, size, -1.5) + 0.3 * size > x1 - x0:
+        size -= 2
+    f = FONTS["serif"]
+    hy = 50 + 42 + round(size * f["OS/2"].sCapHeight / f["head"].unitsPerEm)  # cap top 42 px under the labels
+    b.append(path(text("serif", a, x0 - 4, hy, size, -1.5), t["ink"]))
+    ix = x0 - 4 + measure("serif", a + " ", size, -1.5)
+    b.append(path(text("italic", it, ix, hy, size, -1.5), t["ink"]))
+    sq = round(size * 0.13)
+    b.append(f'<rect class="today" x="{ix + measure("italic", it, size, -1.5) + 6:.0f}" y="{hy - sq}" width="{sq}" height="{sq}" fill="{RED}"/>')
+    # the route: github.com on the left, git.auvy.ai on the right
+    ly = hy + 88  # station labels
+    ty, node = ly + 44, 18
+    b.append(path(text("mono", "GITHUB.COM", x0, ly, 15, 2.4), t["faint"]))
+    dest = "GIT.AUVY.AI"
+    b.append(path(text("mono", dest, x1 - measure("mono", dest, 15, 2.4), ly, 15, 2.4), t["ink"]))
+    b.append(f'<rect x="{x0 + 0.75}" y="{ty - node / 2 + 0.75}" width="{node - 1.5}" height="{node - 1.5}" fill="none" stroke="{t["faint"]}" stroke-width="1.5"/>')
+    b.append(f'<rect class="today" x="{x1 - node}" y="{ty - node / 2}" width="{node}" height="{node}" fill="{RED}"/>')
+    # the freight: one square per repository, two rows; a red wave carries them across
+    cols, cell, gap = -(-AUVY_GIT_REPOS // 2), 11, 4
+    pitch = cell + gap
+    span = cols * pitch - gap
+    cx0 = round(x0 + node + (x1 - x0 - 2 * node - span) / 2)
+    b.append(f'<line x1="{x0 + node + 8}" y1="{ty}" x2="{cx0 - 12:.1f}" y2="{ty}" stroke="{t["faint"]}" stroke-width="1.5" stroke-dasharray="2 5"/>')
+    b.append(f'<rect x="{cx0 + span + 12:.1f}" y="{ty - 0.75}" width="{x1 - node - 8 - (cx0 + span + 12):.1f}" height="1.5" fill="{t["ink"]}"/>')
+    for c in range(cols):
+        rects = "".join(f'<rect x="{cx0 + c * pitch:.1f}" y="{ty - cell - gap / 2 + r * pitch:.1f}" width="{cell}" height="{cell}"/>'
+                        for r in range(2) if c * 2 + r < AUVY_GIT_REPOS)
+        b.append(f'<g class="ride" fill="{t["ink"]}" style="animation-delay:{c * 0.045:.3f}s">{rects}</g>')
+    under = [("UNTIL 11 DEC", x0, t["faint"]),
+             (f"{AUVY_GIT_REPOS} REPOSITORIES, ONE SQUARE EACH", None, t["dim"]),
+             ("FROM 11 DEC", x1, t["ink"])]
+    for s, at, fill in under:
+        w = measure("mono", s, 12, 2.2)
+        x = at if at == x0 else (x1 - w if at == x1 else (x0 + x1 - w) / 2)
+        b.append(path(text("mono", s, x, ty + 48, 12, 2.2), fill))
+    # what it means, and why the graph below goes quiet
+    b.append(f'<rect x="{x0}" y="{ty + 84}" width="{x1 - x0}" height="1" fill="{t["rule"]}"/>')
+    y = ty + 134
+    for i, (tone, para) in enumerate(MOVE_TEXT):
+        y += 14 if i else 0
+        for line in (ln for sentence in para.split("\n") for ln in wrap("serif", sentence, 28, x1 - x0)):
+            b.append(path(text("serif", line, x0, y, 28), t[tone]))
+            y += 38
+    H = y + 16
+    css = (".today{animation:blink 2.4s steps(1) infinite}@keyframes blink{50%{opacity:.25}}"
+           f".ride{{animation:ride 4.8s linear infinite}}@keyframes ride{{0%{{fill:{RED}}}8%{{fill:{t['ink']}}}100%{{fill:{t['ink']}}}}}")
+    return svg(W, H, "".join(b), t, f"My code moved to AUVY Git. {' '.join(p.replace(chr(10), ' ') for _, p in MOVE_TEXT)}", css)
 
 
 def heading(t, idx, a, b_):
@@ -252,7 +333,7 @@ def heading(t, idx, a, b_):
 
 
 VENTURES = [
-    ("AUVY", "in build · opening to the first teams", False, "auvy.ai",
+    ("AUVY", "live · by invitation", True, "auvy.ai",
      "Reads a project's emails, meetings and files, spots what changed, and prepares the next step. Nothing goes out until a person approves it."),
     ("OpenPulse", "live · claim your address today", True, "openpulse.org",
      "One address for people and their AI assistants: messages, calls and payments, sealed end to end. OpenPulse carries it but cannot read it."),
@@ -275,12 +356,7 @@ def venture(t, i, v):
     b.append(path(text("mono", status.upper(), sx, 52, 12, 2.2), t["dim"]))
     b.append(path(text("serif", name, 32, 142, 76, -1.5), t["ink"]))
     y = 196
-    lines = wrap("serif", summary, 24, Wc - 68)
-    if len(lines) > 1 and len(lines[-1].split()) == 1:  # no word left alone on the last line
-        *head, prev = lines[:-1]
-        words = prev.split()
-        lines = head + [" ".join(words[:-1]), words[-1] + " " + lines[-1]]
-    for line in lines:
+    for line in wrap("serif", summary, 24, Wc - 68):
         b.append(path(text("serif", line, 36, y, 24), t["dim"]))
         y += 31
     b.append(path(text("mono", url + " ↗", 36, H - 32, 13, 2.2), t["ink"]))
@@ -303,7 +379,7 @@ def main():
     now = dt.datetime.now(TZ)
     cache = os.path.join(OUT, "numbers.json")
     try:
-        nums = year_numbers(now)
+        nums = year_numbers()
     except Exception as e:
         print("numbers unavailable:", e)
         nums = None
@@ -314,6 +390,7 @@ def main():
         nums = json.load(open(cache))
     for name, t in THEMES.items():
         write("hero", name, hero(t, now))
+        write("move", name, move(t))
         write("circuits", name, circuits(t, now, nums))
         write("h-ventures", name, heading(t, "02 · THE VENTURES", "Four places", "where time gets lost."))
         write("h-research", name, heading(t, "03 · RESEARCH", "What I found,", "including what fell short."))
